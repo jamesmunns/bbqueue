@@ -248,13 +248,10 @@ unsafe impl Coord for CsCoord {
             let used = min(len, used);
 
             let write = self.write.load(Ordering::Relaxed);
-            let old_reserve = self.reserve.load(Ordering::Relaxed);
-            self.reserve
-                .store(old_reserve - (len - used), Ordering::Relaxed);
+            let new_write = self.reserve.load(Ordering::Relaxed) - (len - used);
 
             let max = capacity;
             let last = self.last.load(Ordering::Relaxed);
-            let new_write = self.reserve.load(Ordering::Relaxed);
 
             if (new_write < write) && (write != max) {
                 // We have already wrapped, but we are skipping some bytes at the end of the ring.
@@ -290,7 +287,7 @@ unsafe impl Coord for CsCoord {
             // If there is no grant in progress, return early. This
             // generally means we are dropping the grant within a
             // wrapper structure
-            if !self.read_in_progress.load(Ordering::Acquire) {
+            if !self.read_in_progress.load(Ordering::Relaxed) {
                 return;
             }
 
@@ -298,8 +295,10 @@ unsafe impl Coord for CsCoord {
             // debug_assert!(used <= self.buf.len());
 
             // This should be fine, purely incrementing
-            let old_read = self.read.load(Ordering::Relaxed);
-            self.read.store(used + old_read, Ordering::Relaxed);
+            if used != 0 {
+                let old_read = self.read.load(Ordering::Relaxed);
+                self.read.store(used + old_read, Ordering::Relaxed);
+            }
             self.read_in_progress.store(false, Ordering::Relaxed);
         })
     }
