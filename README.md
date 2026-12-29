@@ -14,6 +14,11 @@ the design of the lock-free algorithm used by bbqueue, see [this blog post].
 BBQueue is designed (primarily) to be a First-In, First-Out queue for use with DMA on embedded
 systems.
 
+BBQueue stores bytes (`u8`). A capacity of 256 means 256 bytes, and the
+read and write grants expose byte slices. To send a value such as a
+`u32`, write its four bytes with `to_le_bytes()` and reconstruct it with
+`u32::from_le_bytes()` after reading all four bytes.
+
 While Circular/Ring Buffers allow you to send data between two threads (or from an interrupt to
 main code), you must push the data one piece at a time. With BBQueue, you instead are granted a
 block of contiguous memory, which can be filled (or emptied) by a DMA engine.
@@ -25,7 +30,7 @@ block of contiguous memory, which can be filled (or emptied) by a DMA engine.
 // support, no async support, and is not reference counted.
 use bbqueue::nicknames::Churrasco;
 
-// Create a buffer with six elements
+// Create a buffer with space for six bytes
 let bb: Churrasco<6> = Churrasco::new();
 let prod = bb.stream_producer();
 let cons = bb.stream_consumer();
@@ -56,7 +61,7 @@ rgr.release(1);
 use bbqueue::nicknames::Churrasco;
 use std::{thread::{sleep, spawn}, time::Duration};
 
-// Create a buffer with six elements
+// Create a buffer with space for six bytes
 static BB: Churrasco<6> = Churrasco::new();
 
 fn receiver() {
